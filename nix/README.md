@@ -16,23 +16,30 @@ MMX returns HTTP 503 on the public RPC while it is catching up with mainnet.
 
 ## Deploy
 
-On an existing NixOS host, add this flake as an input and import
-`mmx-node.nixosModules.private` or `mmx-node.nixosModules.public-rpc` in the
-host's configuration. Keep that host's hardware configuration, networking,
-users, and `system.stateVersion`.
+Deploy the `public-rpc` configuration to a GhostRack NixOS instance:
 
-The two standalone configurations assume UEFI, an ext4 root filesystem
-labeled `nixos`, and a FAT EFI partition labeled `EFI`. Use them directly
-on a machine with that layout, or adapt [host.nix](host.nix) to the target.
+```bash
+ghost nixos deploy "$INSTANCE_ID" \
+  --flake-ref 'github:madMAx43v3r/mmx-node/master#public-rpc'
+```
+
+This configuration imports GhostRack's guest module, which keeps the
+deployment agent and platform-managed networking in the generation.
+Route the gateway HTTP proxy to guest port 80. For a Shared IP instance,
+select the public port mapped to guest port 80. TLS terminates at the gateway.
+
+The standalone `private` configuration assumes UEFI, an ext4 root
+filesystem labeled `nixos`, and a FAT EFI partition labeled `EFI`.
+Use it directly on a machine with that layout, or adapt [host.nix](host.nix).
 
 ```bash
 nixos-rebuild build --flake .#private
 sudo nixos-rebuild switch --flake .#private
 ```
 
-Use `public-rpc` in place of `private` to deploy the public profile. The
-`mmx-node` service stores its chain, local configuration, and generated
-login under `/var/lib/mmx`.
+You can also import `mmx-node.nixosModules.private` or
+`mmx-node.nixosModules.public-rpc` into an existing NixOS host configuration
+to keep that host's hardware, networking, users, and `system.stateVersion`.
 
 ## Database state
 

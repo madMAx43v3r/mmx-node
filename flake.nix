@@ -2,7 +2,8 @@
   description = "Private and public RPC NixOS configurations for the C++ MMX node";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    ghostrack.url = "github:GhostRack-io/nixos-ghostrack";
+    nixpkgs.follows = "ghostrack/nixpkgs";
     mmx-src = {
       url = "git+https://github.com/madMAx43v3r/mmx-node.git?ref=refs/tags/v1.5.3&submodules=1";
       flake = false;
@@ -11,6 +12,7 @@
 
   outputs =
     {
+      ghostrack,
       nixpkgs,
       mmx-src,
       ...
@@ -36,12 +38,9 @@
       };
 
       configuration =
-        profile:
+        modules:
         nixpkgs.lib.nixosSystem {
-          modules = [
-            ./nix/host.nix
-            profile
-          ];
+          inherit system modules;
         };
     in
     {
@@ -52,8 +51,18 @@
       };
 
       nixosConfigurations = {
-        private = configuration private;
-        public-rpc = configuration public-rpc;
+        private = configuration [
+          ./nix/host.nix
+          private
+        ];
+        public-rpc = configuration [
+          ghostrack.nixosModules.ghostrack
+          {
+            system.stateVersion = "26.11";
+            networking.firewall.enable = true;
+          }
+          public-rpc
+        ];
       };
     };
 }
