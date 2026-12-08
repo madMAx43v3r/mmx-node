@@ -6,6 +6,63 @@ to run the node and RPC proxy as services. The node service includes
 `-c config/server/`. Set `remotes.json` to an array of remote RPC URLs, or `[]`
 to use only the local node.
 
+## Load balancing
+
+The local node at `http://localhost:11380/wapi` is always the first backend.
+Add other public RPC roots to `remotes.json`, without a `/wapi` suffix. The
+proxy selects a healthy backend using its recent request load and measured
+latency. This normally prefers the local node; it is not an equal round-robin
+split. Health checks run every ten seconds and explicitly query each remote's
+local node using `x-health-check: true`.
+
+Forwarded requests use the selected backend's Host header so hostname-based
+ingress proxies can route requests to the peer correctly.
+
+### Custom HTTP ports
+
+Targets are complete URLs. Include `:port` to select a custom HTTP port, for
+example `http://80.47.12.16:8080`. Omitting the port uses HTTP port 80.
+The URL's port is used for both health checks and forwarded requests.
+
+To bypass an HTTP ingress proxy, the target must also resolve to the node's
+own public address. `eu1.rpc.mmx.network` and `th1.rpc.mmx.network` currently
+resolve to Gigahost ingress addresses, so their peer targets use the VM public
+IPs with port 8080. Dualv4 retains `http://th2.rpc.mmx.network` on port 80
+because its WireGuard gateway routes that hostname to its local Caddy.
+
+The three RPC endpoints each use their local node and both peers. The deployed
+configuration for `mmx-node-eu1` is:
+
+```json
+["http://64.176.84.253:8080", "http://th2.rpc.mmx.network"]
+```
+
+For `mmx-node-th1`:
+
+```json
+["http://80.47.12.16:8080", "http://th2.rpc.mmx.network"]
+```
+
+For `dualv4`, served as `http://th2.rpc.mmx.network`:
+
+```json
+["http://80.47.12.16:8080", "http://64.176.84.253:8080"]
+```
+
+The configuration is `/opt/mmx-rpc/remotes.json` on the VMs and
+`/home/mad/mmx-node/www/rpc-server/remotes.json` on dualv4. Restart
+`mmx-rpc.service` after changing it. The MMX node service does not need a
+restart. Check `/server/status` for all three backends and `/node/info` for readiness:
+
+```sh
+curl --fail http://eu1.rpc.mmx.network/server/status
+curl --fail http://th1.rpc.mmx.network/server/status
+curl --fail http://th2.rpc.mmx.network/server/status
+curl --fail -H 'x-health-check: true' http://eu1.rpc.mmx.network/node/info
+curl --fail -H 'x-health-check: true' http://th1.rpc.mmx.network/node/info
+curl --fail -H 'x-health-check: true' http://th2.rpc.mmx.network/node/info
+```
+
 ### HTTPS
 
 For shared public RPC nodes, use the repeatable
