@@ -47,6 +47,7 @@ in
   };
 
   networking.firewall.allowedTCPPorts = [ 80 ];
+  systemd.services.nginx.serviceConfig.LimitNOFILE = 65536;
 
   services.nginx = {
     enable = true;
