@@ -63,6 +63,8 @@ in
       upstream mmx_wapi {
         zone mmx_wapi 64k;
         server 127.0.0.1:${toString rpcPort} max_conns=200;
+        # Below MMX's 30 s idle cut, so NGINX never reuses a connection MMX is closing.
+        keepalive_timeout 20s;
       }
     '';
 
