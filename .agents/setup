@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+packages=(
+    git curl build-essential cmake ccache automake libtool pkg-config
+    libminiupnpc-dev libjemalloc-dev libzstd-dev zlib1g-dev ocl-icd-opencl-dev
+    nodejs npm python3 golang-go haproxy shellcheck nix-bin
+)
+missing=()
+for package in "${packages[@]}"; do
+    if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null) != 'install ok installed' ]]; then
+        missing+=("$package")
+    fi
+done
+if ((${#missing[@]})); then
+    echo "Installing ${missing[*]}"
+    time sudo apt-get update -qq
+    time sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+fi
+
+# Astro needs npm >= 9.6.5, newer than Debian's npm.
+export PATH="$HOME/.local/bin:$PATH"
+if dpkg --compare-versions "$(npm --version)" lt 9.6.5; then
+    time npm install -g --prefix "$HOME/.local" --no-audit --no-fund npm@10.9.4
+    hash -r
+fi
+
+echo 'Preparing pinned submodules and native dependencies'
+time git submodule update --init --recursive --depth 1 --jobs 4
+time (cd lib && ./make_all.sh)
+
+echo 'Configuring the headless node and tests'
+time cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/build/dist" \
+    -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DDISABLE_QT=ON -DDISABLE_CUDA=ON
+
+runtime="$(node --version) $(npm --version)"
+for project in docs www/rpc-server www/pool-server; do
+    stamp="$project/node_modules/.orb-deps"
+    inputs="$runtime $(sha256sum "$project/package.json" "$project/package-lock.json")"
+    if [[ -f $stamp && $(<"$stamp") == "$inputs" ]]; then
+        echo "Reusing $project dependencies"
+        continue
+    fi
+    echo "Installing $project dependencies"
+    time npm ci --prefix "$project" --prefer-offline --no-audit --no-fund
+    printf '%s\n' "$inputs" > "$stamp"
+done

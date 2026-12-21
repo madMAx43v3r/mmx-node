@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# RPC frontend tests invoke HAProxy by name, but login shells omit /usr/sbin.
+if [[ -x /usr/sbin/haproxy && ! -e $HOME/.local/bin/haproxy ]]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -s /usr/sbin/haproxy "$HOME/.local/bin/haproxy"
+fi
