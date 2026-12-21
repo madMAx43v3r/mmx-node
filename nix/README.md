@@ -34,12 +34,18 @@ Gateways must preserve the `x-hop-count` request header. The first forward
 sets it to `1`, the second sets it to `2`, and a balancer receiving `2` or
 higher must use local MMX, even if it returns 503.
 
-Every 10 seconds the balancer requests `/node/info` with `x-health-check: true`
+Every 3 seconds the balancer requests `/node/info` with `x-health-check: true`
 to check each node directly. Gateways must also preserve that request header and
 the `x-mmx-rpc-id` response header. A matching instance ID removes the local
 alias even during sync (HTTP 503). Unreachable URLs stay in the list for retry.
 The balancer favors low latency and fewer requests in the last 500 ms. While
 local MMX syncs, a healthy peer can serve ordinary requests.
+
+Forwarding and health checks share a keep-alive pool of at most 10 connections
+per remote gateway. Excess requests queue rather than opening an eleventh
+connection. Pools grow on demand and retire peer sockets after 4 idle seconds,
+ahead of the gateways' observed 5-second cutoff. The 3-second health checks
+keep one connection warm.
 
 ## Deploy
 

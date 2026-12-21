@@ -16,8 +16,15 @@ its own `x-mmx-rpc-id` on a health check.
 Add other public RPC roots to `remotes.json`, without a `/wapi` suffix. The
 proxy selects a healthy backend using its recent request load and measured
 latency. This normally prefers the local node; it is not an equal round-robin
-split. Health checks run every ten seconds and explicitly query each remote's
+split. Health checks run every three seconds and explicitly query each remote's
 local node using `x-health-check: true`.
+
+Each remote has one keep-alive pool shared by forwarded requests and health
+checks, capped at 10 connections to respect GhostRack's proxy limit. Extra
+requests wait for a connection. Pools grow on demand and retire idle sockets
+after 4 seconds, ahead of the gateway's 5-second idle cutoff. The 3-second
+checks keep one connection warm. The separate local MMX pool allows 200
+connections and retires them after 20 idle seconds, below MMX's 30-second cutoff.
 
 By default, forwarded requests use the selected backend's hostname. For a
 gateway that expects a different public name, use an entry such as

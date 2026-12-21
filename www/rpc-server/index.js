@@ -2,12 +2,13 @@
 const max_retry = 1;
 const latency_gain = 0.5;
 const load_balance_tick = 500;		// [ms]
-const check_interval_ms = 10 * 1000;
-const error_timeout_ms = 3 * check_interval_ms;
+const check_interval_ms = 3 * 1000;
+const error_timeout_ms = 30 * 1000;
 
 const express = require('express');
 const axios = require("axios");
 const http = require('http');
+const https = require('https');
 const { Readable } = require('node:stream');
 const { posix } = require('node:path');
 const max_body = 16 * 1024 * 1024;
@@ -27,7 +28,20 @@ for(const remote of remotes) {
 console.log("Targets:", targets);
 
 var servers = [];
+const agents = new Map();
 for(const [url, host] of targets) {
+	const Agent = url.startsWith('https:') ? https.Agent : http.Agent;
+	const maxSockets = servers.length ? 10 : 200;
+	agents.set(url, new Agent({
+		keepAlive: true,
+		// Match http-proxy's explicit TLS verification setting in the shared pool key.
+		rejectUnauthorized: true,
+		maxSockets,
+		maxTotalSockets: maxSockets,
+		maxFreeSockets: 10,
+		// Retire peers before the gateway's 5 s cut; local MMX allows 30 s.
+		timeout: servers.length ? 4000 : 20000
+	}));
 	servers.push({url, host, count: 0, pending: 0, errors: 0, latency: 1000, timeout: 0, last_request: 0});
 }
 servers[0].latency = 0;
@@ -40,12 +54,15 @@ var http_proxy = require('http-proxy');
 var proxy = http_proxy.createProxyServer({proxyTimeout: 15000});
 
 proxy.on('proxyReq', function(upstream, req, res) {
+	if(res.destroyed) return upstream.destroy();
 	if(upstream.socket.connecting) {
 		const timer = setTimeout(() => upstream.destroy(new Error('Connect timeout')), 5000);
 		upstream.socket.once('connect', () => clearTimeout(timer));
 		upstream.once('close', () => clearTimeout(timer));
 	}
-	res.once('close', () => upstream.destroy());
+	res.once('close', () => {
+		if(!res.writableFinished) upstream.destroy();
+	});
 });
 
 proxy.on('proxyRes', function(upstream) {
@@ -141,9 +158,10 @@ app.use(function(req, res)
 	if(server.host) req.headers.host = server.host;
 	proxy.web(req, res, {
 		target: server.url,
+		agent: agents.get(server.url),
 		buffer: req.body && Readable.from(req.body),
 		changeOrigin: !server.host,
-		headers: {'x-hop-count': (hop_count > 0 ? hop_count + 1 : 1)}
+		headers: {'x-hop-count': (hop_count > 0 ? hop_count + 1 : 1), connection: 'keep-alive'}
 	}, function() {
 		if(res.headersSent) return res.destroy();
 		res.sendStatus(502);
@@ -155,6 +173,8 @@ function health_check() {
 		const time_begin = Date.now();
 		axios.get(server.url + '/node/info', {
 			headers: {'x-health-check': true, host: server.host},
+			httpAgent: agents.get(server.url),
+			httpsAgent: agents.get(server.url),
 			timeout: 5000,
 			maxRedirects: 0,
 			validateStatus: () => true
@@ -163,6 +183,8 @@ function health_check() {
 				if(server !== servers[0] && res.headers['x-mmx-rpc-id'] === instance_id) {
 					console.log('Skipping local RPC alias:', server.url);
 					servers = servers.filter(entry => entry !== server);
+					agents.get(server.url).destroy();
+					agents.delete(server.url);
 					return;
 				}
 				server.timeout = res.status === 200 ? 0 : Date.now() + error_timeout_ms;
