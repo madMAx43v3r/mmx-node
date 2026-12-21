@@ -8,15 +8,35 @@ CUDA are disabled in this server build.
 | Profile | Services |
 | --- | --- |
 | `private` | MMX with its upstream node defaults. Its local GUI and API use port 11380. |
-| `public-rpc` | MMX with the upstream `config/server/` profile and node-only settings, behind NGINX on plain HTTP port 80. |
+| `public-rpc` | MMX with the upstream `config/server/` profile and node-only settings, behind the Node.js balancer on HTTP port 80. |
 | `public-seed` | MMX with upstream node settings and a 500-connection peer limit on TCP 11337. |
 
-Public RPC clients use paths such as `/node/info`. NGINX forwards them
-under `/wapi/` on the MMX loopback listener. Configure TLS on the gateway.
-MMX returns HTTP 503 on the public RPC while it is catching up with mainnet.
+Public RPC clients use paths such as `/node/info`. The balancer adds `/wapi/` only
+when forwarding to the local MMX listener. Configure TLS on the gateway.
 
 The MMX service uses a soft and hard open-file limit of 65,536 in all
-profiles. The public RPC's NGINX service uses the same limit.
+profiles. The public `mmx-rpc` service uses the same limit.
+
+## Share one RPC list across hosts
+
+For `#public-rpc`, edit [rpc-remotes.json](rpc-remotes.json) and redeploy
+the same revision to every host. The default `[]` serves only local MMX.
+List each trusted node's direct RPC root, including this host, without `/wapi`:
+
+```json
+["https://eu1.rpc.example.org", "http://th1.rpc.example.org:8080"]
+```
+
+When importing the module, you can instead set `services.mmx-node.rpcRemotes`
+to a Nix list of URL strings. Use one URL per node, not a rotating gateway
+address. The public `/server/status` endpoint lists backend URLs and counters.
+
+Every 10 seconds the balancer requests `/node/info` with `x-health-check: true`
+to check each node directly. Gateways must preserve that request header and
+the `x-mmx-rpc-id` response header. A matching process ID removes the local
+alias even during sync (HTTP 503). Unreachable URLs stay in the list for retry.
+The balancer favors low latency and fewer requests in the last 500 ms. While
+local MMX syncs, a healthy peer can serve ordinary requests.
 
 ## Deploy
 

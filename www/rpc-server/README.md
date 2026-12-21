@@ -8,7 +8,11 @@ to use only the local node.
 
 ## Load balancing
 
-The local node at `http://localhost:11380/wapi` is always the first backend.
+The local node at `http://127.0.0.1:11380/wapi` is always the first backend.
+Set `RPC_REMOTES` to an absolute JSON file path to override `remotes.json`.
+The [public-rpc flake](../../nix/README.md#share-one-rpc-list-across-hosts)
+uses this to share one list across hosts. The proxy drops URLs that return
+its own `x-mmx-rpc-id` on a health check.
 Add other public RPC roots to `remotes.json`, without a `/wapi` suffix. The
 proxy selects a healthy backend using its recent request load and measured
 latency. This normally prefers the local node; it is not an equal round-robin
