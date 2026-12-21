@@ -19,8 +19,10 @@ latency. This normally prefers the local node; it is not an equal round-robin
 split. Health checks run every ten seconds and explicitly query each remote's
 local node using `x-health-check: true`.
 
-Forwarded requests use the selected backend's Host header so hostname-based
-ingress proxies can route requests to the peer correctly.
+By default, forwarded requests use the selected backend's hostname. For a
+gateway that expects a different public name, use an entry such as
+`{"url":"https://gateway.example.org","host":"rpc.example.org"}`. The proxy
+connects to the URL but uses `host` for HTTP and TLS certificate verification.
 
 ### Custom HTTP ports
 

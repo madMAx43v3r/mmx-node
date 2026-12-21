@@ -12,6 +12,8 @@ const { Readable } = require('node:stream');
 test('a syncing RPC drops its own alias and forwards only ordinary traffic', async t => {
 	const local = http.createServer((req, res) => res.writeHead(503).end(req.url));
 	const peer = http.createServer((req, res) => {
+		if(req.headers.host !== 'rpc.example.org') return res.writeHead(421).end();
+		res.setHeader('x-received-hop', req.headers['x-hop-count'] || 'none');
 		if(req.method !== 'POST') return res.end(req.url);
 		res.setHeader('Set-Cookie', 'session=test');
 		res.setHeader('Access-Control-Allow-Origin', 'https://peer.example');
@@ -29,7 +31,8 @@ test('a syncing RPC drops its own alias and forwards only ordinary traffic', asy
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmx-rpc-'));
 	t.after(() => fs.rmSync(dir, {recursive: true}));
 	const file = path.join(dir, 'remotes.json');
-	fs.writeFileSync(file, JSON.stringify([root, remote + '/', remote]));
+	const gateway = {url: remote, host: 'rpc.example.org'};
+	fs.writeFileSync(file, JSON.stringify([root, {...gateway, url: remote + '/'}, gateway]));
 	const proxy = spawn(process.execPath, [require.resolve('./index.js')], {
 		env: {RPC_REMOTES: file, NODE_PATH: process.env.NODE_PATH},
 		stdio: ['ignore', 'ignore', 'inherit']
@@ -51,7 +54,13 @@ test('a syncing RPC drops its own alias and forwards only ordinary traffic', asy
 	assert.equal(await check.text(), '/wapi/node/info');
 	const response = await fetch(root + '/node/info?height=42');
 	assert.equal(response.status, 200);
+	assert.equal(response.headers.get('x-received-hop'), '1');
 	assert.equal(await response.text(), '/node/info?height=42');
+	const retry = await fetch(root + '/node/info', {headers: {'x-hop-count': '1'}});
+	assert.equal(retry.headers.get('x-received-hop'), '2');
+	const last = await fetch(root + '/node/info', {headers: {'x-hop-count': '2'}});
+	assert.equal(last.status, 503);
+	assert.equal(await last.text(), '/wapi/node/info');
 
 	for(const url of ['/wapi', '/wapi/node/info', '/%77api%2Fnode/info']) {
 		assert.equal((await fetch(root + url)).status, 404);

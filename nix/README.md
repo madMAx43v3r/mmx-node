@@ -20,20 +20,23 @@ profiles. The public `mmx-rpc` service uses the same limit.
 ## Share one RPC list across hosts
 
 For `#public-rpc`, edit [rpc-remotes.json](rpc-remotes.json) and redeploy
-the same revision to every host. The default `[]` serves only local MMX.
-List each trusted node's direct RPC root, including this host, without `/wapi`:
-
-```json
-["https://eu1.rpc.example.org", "http://th1.rpc.example.org:8080"]
-```
+the same revision to every host. The list includes both Warsaw gateways and
+Singapore. Each `url` selects a specific gateway. The `host` sets the HTTP Host
+header and TLS server name to `rpc.mmx.network` for both checks and requests.
+Using the public name as the URL would let latency-based DNS choose the peer.
 
 When importing the module, you can instead set `services.mmx-node.rpcRemotes`
-to a Nix list of URL strings. Use one URL per node, not a rotating gateway
-address. The public `/server/status` endpoint lists backend URLs and counters.
+to a list of `{ url, host }` entries or URL strings. All remote URLs must use
+HTTPS and omit `/wapi`. The balancer proxies requests without redirecting clients.
+Use `[]` for local MMX only. `/server/status` lists backend URLs and counters.
+
+Gateways must preserve the `x-hop-count` request header. The first forward
+sets it to `1`, the second sets it to `2`, and a balancer receiving `2` or
+higher must use local MMX, even if it returns 503.
 
 Every 10 seconds the balancer requests `/node/info` with `x-health-check: true`
-to check each node directly. Gateways must preserve that request header and
-the `x-mmx-rpc-id` response header. A matching process ID removes the local
+to check each node directly. Gateways must also preserve that request header and
+the `x-mmx-rpc-id` response header. A matching instance ID removes the local
 alias even during sync (HTTP 503). Unreachable URLs stay in the list for retry.
 The balancer favors low latency and fewer requests in the last 500 ms. While
 local MMX syncs, a healthy peer can serve ordinary requests.
@@ -49,8 +52,9 @@ ghost nixos deploy "$INSTANCE_ID" \
 
 This configuration imports GhostRack's guest module, which keeps the
 deployment agent and platform-managed networking in the generation.
-Route the gateway HTTP proxy to guest port 80. For a Shared IP instance,
-select the public port mapped to guest port 80. TLS terminates at the gateway.
+TLS terminates at the gateway. The guest listens on `0.0.0.0:80` and its
+firewall permits TCP 80. Restrict access to the gateway before deployment:
+do not expose the guest HTTP listener or its mapped port to the public internet.
 
 Deploy the `public-seed` configuration to a GhostRack NixOS instance:
 

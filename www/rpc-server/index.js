@@ -18,13 +18,17 @@ const listen_port = Number(process.env.RPC_PORT || 8081);
 const instance_id = require('node:crypto').randomUUID();
 const remotes = require(process.env.RPC_REMOTES || './remotes.json');
 
-const targets = ['http://127.0.0.1:11380/wapi', ...new Set(remotes.map(url => url.replace(/\/$/, '')))];
+const targets = new Map([['http://127.0.0.1:11380/wapi', undefined]]);
+for(const remote of remotes) {
+	const {url, host} = typeof remote === 'string' ? {url: remote} : remote;
+	targets.set(url.replace(/\/$/, ''), host);
+}
 
 console.log("Targets:", targets);
 
 var servers = [];
-for(const entry of targets) {
-	servers.push({url: entry, count: 0, pending: 0, errors: 0, latency: 1000, timeout: 0, last_request: 0});
+for(const [url, host] of targets) {
+	servers.push({url, host, count: 0, pending: 0, errors: 0, latency: 1000, timeout: 0, last_request: 0});
 }
 servers[0].latency = 0;
 // Don't forward to an unprobed URL: it might point back to this proxy.
@@ -133,10 +137,12 @@ app.use(function(req, res)
 		}
     });
     
+	// Node's HTTPS agent uses the outgoing Host header for TLS SNI as well.
+	if(server.host) req.headers.host = server.host;
 	proxy.web(req, res, {
 		target: server.url,
 		buffer: req.body && Readable.from(req.body),
-		changeOrigin: true,
+		changeOrigin: !server.host,
 		headers: {'x-hop-count': (hop_count > 0 ? hop_count + 1 : 1)}
 	}, function() {
 		if(res.headersSent) return res.destroy();
@@ -148,7 +154,7 @@ function health_check() {
 	for(const server of servers) {
 		const time_begin = Date.now();
 		axios.get(server.url + '/node/info', {
-			headers: {'x-health-check': true},
+			headers: {'x-health-check': true, host: server.host},
 			timeout: 5000,
 			maxRedirects: 0,
 			validateStatus: () => true

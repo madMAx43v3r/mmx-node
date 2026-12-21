@@ -5,12 +5,19 @@ let
     inherit (pkgs) nodejs;
   };
   remotes = config.services.mmx-node.rpcRemotes;
+  rpcUrl = lib.types.strMatching "https://[^/?#@[:space:]]+/?";
+  gateway = lib.types.submodule {
+    options = {
+      url = lib.mkOption { type = rpcUrl; };
+      host = lib.mkOption { type = lib.types.strMatching "[a-zA-Z0-9.-]+"; };
+    };
+  };
 in
 {
   options.services.mmx-node.rpcRemotes = lib.mkOption {
-    type = lib.types.listOf (lib.types.strMatching "https?://[^/?#@[:space:]]+/?");
+    type = lib.types.listOf (lib.types.either rpcUrl gateway);
     default = lib.importJSON ./rpc-remotes.json;
-    description = "Public RPC root URLs, optionally including this host.";
+    description = "HTTPS RPC roots, optionally including this host, with an optional gateway hostname override.";
   };
 
   config.systemd.services.mmx-rpc = {

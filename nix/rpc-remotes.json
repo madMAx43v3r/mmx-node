@@ -1,1 +1,5 @@
-[]
+[
+  { "url": "https://mmx-rpc.pl-warsaw-1.ghostrack.cloud", "host": "rpc.mmx.network" },
+  { "url": "https://mmx-rpc.sg-singapore-7.ghostrack.cloud", "host": "rpc.mmx.network" },
+  { "url": "https://mmx-rpc.pl-warsaw-2.ghostrack.cloud", "host": "rpc.mmx.network" }
+]
