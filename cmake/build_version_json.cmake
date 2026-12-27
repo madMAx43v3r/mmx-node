@@ -1,19 +1,21 @@
+# Source archives can supply the version and commit at configure time.
+if(NOT DEFINED GIT_BUILD_VERSION OR NOT DEFINED GIT_BUILD_COMMIT)
+  find_package(Git)
 
-find_package(Git)
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} describe --tags --match "v[0-9]*.[0-9]*.[0-9]*"
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    OUTPUT_VARIABLE GIT_BUILD_VERSION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
 
-execute_process(
-  COMMAND ${GIT_EXECUTABLE} describe --tags --match "v[0-9]*.[0-9]*.[0-9]*"
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  OUTPUT_VARIABLE GIT_BUILD_VERSION
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-execute_process(
-  COMMAND ${GIT_EXECUTABLE} log -1 --format=%H
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  OUTPUT_VARIABLE GIT_BUILD_COMMIT
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-)
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} log -1 --format=%H
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    OUTPUT_VARIABLE GIT_BUILD_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+endif()
 
 string(LENGTH "${GIT_BUILD_VERSION}" GIT_BUILD_VERSION_LEN)
 if(NOT GIT_BUILD_VERSION MATCHES "^v[0-9]+\\.[0-9]+\\.[0-9]+$|^v[0-9]+\\.[0-9]+\\.[0-9]+\\-[0-9]+\\-g[0-9a-f]+$" OR GIT_BUILD_VERSION_LEN GREATER 80)
