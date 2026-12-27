@@ -43,17 +43,19 @@
     "mmx-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1786263733,
-        "narHash": "sha256-G7AQZOg/+R0PcD/MaAX/HQGh5osupApLwyswJIfx2bQ=",
-        "ref": "refs/tags/v1.5.3",
-        "rev": "456268a729d09613c79a0b8d6a5fc606af9abce2",
-        "revCount": 6183,
+        "allRefs": true,
+        "lastModified": 1798374695,
+        "narHash": "sha256-5jUZaOOBTml8ANsmqvkzf3zg4/WO4Mwd9dzLjWW0vGI=",
+        "ref": "refs/heads/master",
+        "rev": "da8a2fe1d788d2c653748d7f879bac7392938137",
+        "revCount": 6184,
         "submodules": true,
         "type": "git",
         "url": "https://github.com/madMAx43v3r/mmx-node.git"
       },
       "original": {
-        "ref": "refs/tags/v1.5.3",
+        "allRefs": true,
+        "rev": "da8a2fe1d788d2c653748d7f879bac7392938137",
         "submodules": true,
         "type": "git",
         "url": "https://github.com/madMAx43v3r/mmx-node.git"

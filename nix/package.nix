@@ -19,7 +19,7 @@
 let
   unwrapped = stdenv.mkDerivation (finalAttrs: {
     pname = "mmx-node";
-    version = "1.5.3";
+    version = "1.5.3-1-g${builtins.substring 0 8 src.rev}";
     inherit src;
 
     nativeBuildInputs = [
@@ -41,27 +41,14 @@ let
 
     cmakeBuildType = "Release";
     cmakeFlags = [
+      "-DGIT_BUILD_VERSION=v${finalAttrs.version}"
+      "-DGIT_BUILD_COMMIT=${src.rev}"
       "-DNODE_INSTALL_PATH=share/mmx-node"
       "-DVNX_BUILD_TOOLS=ON"
       "-DMMX_BUILD_TESTS=OFF"
       "-DDISABLE_CUDA=ON"
       "-DDISABLE_QT=ON"
     ];
-
-    # Backport the public transaction codec until the pinned release includes it.
-    patches = [ ./webapi-bytes.patch ];
-    postPatch = ''
-      cp ${../src/webapi_transaction.hpp} src/webapi_transaction.hpp
-      # The flake source includes the tagged tree and submodules without Git metadata.
-      cat > cmake/build_version_json.cmake <<'EOF'
-      file(WRITE config/default/build.json [=[${
-        builtins.toJSON {
-          version = "v${finalAttrs.version}";
-          commit = src.rev;
-        }
-      }]=])
-      EOF
-    '';
 
     preConfigure = ''
       pushd lib/secp256k1

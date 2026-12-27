@@ -1,16 +1,15 @@
 # MMX on NixOS
 
-The flake builds the C++ MMX node in CMake `Release` mode from the pinned
-`v1.5.3` source and its submodules. It targets x86-64 Linux, includes the
+The flake builds the C++ MMX node in CMake `Release` mode from the exact
+`mmx-src` Git revision and its pinned submodules. It targets x86-64 Linux, includes the
 local web GUI, and builds with OpenCL support. The Qt desktop launcher and
 CUDA are disabled in this server build.
 
-The release includes a backport of the WebAPI byte decoder. Both
-`/transaction/validate` and `/transaction/broadcast` accept hex strings or
-arrays of bytes for WebData `payload` and Binary `binary` and `constant`.
-The public WebData response uses uppercase hex. VM arguments keep their
-original JSON types. When updating the pinned version, remove the backport
-once the upstream release contains the decoder and run `test_webapi_bytes`.
+CMake receives the source revision and version through its build flags.
+Both `/transaction/validate` and `/transaction/broadcast` use VNX to decode
+hex strings or byte arrays into byte vectors and buffers. WebData responses
+use uppercase hex. The `mmx_tests` deployment JSON tests cover both formats
+and check that VM arguments keep their original types.
 
 | Profile | Services |
 | --- | --- |
