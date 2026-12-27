@@ -48,7 +48,10 @@ let
       "-DDISABLE_QT=ON"
     ];
 
+    # Backport the public transaction codec until the pinned release includes it.
+    patches = [ ./webapi-bytes.patch ];
     postPatch = ''
+      cp ${../src/webapi_transaction.hpp} src/webapi_transaction.hpp
       # The flake source includes the tagged tree and submodules without Git metadata.
       cat > cmake/build_version_json.cmake <<'EOF'
       file(WRITE config/default/build.json [=[${

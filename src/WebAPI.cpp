@@ -6,6 +6,7 @@
  */
 
 #include <mmx/WebAPI.h>
+#include "webapi_transaction.hpp"
 #include <mmx/uint128.hpp>
 #include <mmx/fixed128.hpp>
 #include <mmx/mnemonic.h>
@@ -193,7 +194,7 @@ static uint64_t parse_uint64(const vnx::Variant& value)
 static std::shared_ptr<Transaction> parse_tx(const vnx::Object& obj)
 {
 	auto tx = Transaction::create();
-	tx->from_object(obj);
+	webapi::read_transaction(*tx, obj);
 	tx->nonce = parse_uint64(obj["nonce"]);
 	return tx;
 }
@@ -332,6 +333,10 @@ public:
 		}
 		p_value = prev;
 		set(tmp);
+	}
+
+	void accept(const vnx::Buffer& value) {
+		set(vnx::to_hex_string(value.data(), value.size()));
 	}
 
 	void accept(const std::vector<uint8_t>& value) {
