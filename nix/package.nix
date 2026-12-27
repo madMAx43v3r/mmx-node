@@ -19,7 +19,7 @@
 let
   unwrapped = stdenv.mkDerivation (finalAttrs: {
     pname = "mmx-node";
-    version = "1.5.3-1-g${builtins.substring 0 8 src.rev}";
+    version = "1.5.3-2-g${builtins.substring 0 8 src.rev}";
     inherit src;
 
     nativeBuildInputs = [
