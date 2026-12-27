@@ -334,6 +334,10 @@ public:
 		set(tmp);
 	}
 
+	void accept(const vnx::Buffer& value) {
+		set(vnx::to_hex_string(value.data(), value.size()));
+	}
+
 	void accept(const std::vector<uint8_t>& value) {
 		set(vnx::to_hex_string(value.data(), value.size()));
 	}

@@ -73,6 +73,33 @@ int main(int argc, char** argv)
 	}
 	VNX_TEST_END()
 
+	VNX_TEST_BEGIN("deployment JSON")
+	{
+		const auto hex = vnx::from_string<Transaction>(R"({"deploy":{"__type":"mmx.contract.WebData","payload":"00abFF"}})");
+		const auto list = vnx::from_string<Transaction>(R"({"deploy":{"__type":"mmx.contract.WebData","payload":[0,171,255]}})");
+		const auto data = std::dynamic_pointer_cast<const contract::WebData>(hex.deploy);
+		vnx::test::expect(bool(data), true);
+		vnx::test::expect(data->payload.as_string(), std::string("\0\xAB\xFF", 3));
+		vnx::test::expect(hex.calc_hash(), list.calc_hash());
+	}
+	{
+		const auto hex = vnx::from_string<Transaction>(R"({"deploy":{"__type":"mmx.contract.Binary","binary":"FF0100","constant":"ab"}})");
+		const auto list = vnx::from_string<Transaction>(R"({"deploy":{"__type":"mmx.contract.Binary","binary":[255,1,0],"constant":[171]}})");
+		const auto binary = std::dynamic_pointer_cast<const contract::Binary>(hex.deploy);
+		vnx::test::expect(bool(binary), true);
+		vnx::test::expect(binary->binary, std::vector<uint8_t>({255, 1, 0}));
+		vnx::test::expect(binary->constant, std::vector<uint8_t>({171}));
+		vnx::test::expect(hex.calc_hash(), list.calc_hash());
+	}
+	{
+		const auto tx = vnx::from_string<Transaction>(R"({"deploy":{"__type":"mmx.contract.Executable","init_args":["00ff",{"payload":"text"}]}})");
+		const auto contract = std::dynamic_pointer_cast<const mmx::contract::Executable>(tx.deploy);
+		vnx::test::expect(bool(contract), true);
+		vnx::test::expect(contract->init_args.at(0).to_string_value(), "00ff");
+		vnx::test::expect(contract->init_args.at(1).to_object()["payload"].to_string_value(), "text");
+	}
+	VNX_TEST_END()
+
 	VNX_TEST_BEGIN("optional string JSON")
 	{
 		const auto output = vnx::from_string<txout_t>("{\"memo\": \"hello world\"}");
