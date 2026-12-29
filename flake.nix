@@ -5,7 +5,7 @@
     ghostrack.url = "github:GhostRack-io/nixos-ghostrack";
     nixpkgs.follows = "ghostrack/nixpkgs";
     mmx-src = {
-      url = "git+https://github.com/madMAx43v3r/mmx-node.git?rev=da702299d94bdbec47560931a47cadb987a5d918&allRefs=1&submodules=1";
+      url = "git+https://github.com/madMAx43v3r/mmx-node.git?rev=b54162f586af95260da6dde9a9ba0237de824889&allRefs=1&submodules=1";
       flake = false;
     };
   };
