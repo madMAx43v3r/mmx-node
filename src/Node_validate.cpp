@@ -417,13 +417,12 @@ exec_result_t Node::simulate(std::shared_ptr<const Transaction> request) const
 		throw std::logic_error("missing simulation context");
 	}
 	prepare_context(context, tx);
-	if(auto result = evaluate<true>(tx, context)) {
+	if(auto result = evaluate(tx, context, true)) {
 		return *result;
 	}
 	throw std::logic_error("missing simulation result");
 }
 
-template<bool Preview>
 void Node::execute(	std::shared_ptr<const Transaction> tx,
 					std::shared_ptr<const execution_context_t> context,
 					std::shared_ptr<const operation::Execute> op,
@@ -432,7 +431,7 @@ void Node::execute(	std::shared_ptr<const Transaction> tx,
 					std::vector<txout_t>& exec_outputs,
 					std::map<std::pair<addr_t, addr_t>, uint128>& exec_spend_map,
 					std::shared_ptr<vm::StorageCache> storage_cache,
-					uint64_t& tx_cost, exec_error_t& error, const bool is_init) const
+					uint64_t& tx_cost, exec_error_t& error, const bool is_init, const bool preview) const
 {
 	if(!tx || !context || !op || !storage_cache || !params) {
 		throw std::logic_error("missing transaction execution data");
@@ -452,7 +451,7 @@ void Node::execute(	std::shared_ptr<const Transaction> tx,
 		engine->gas_limit = std::min(avail_gas - std::min(tx_cost, avail_gas), params->max_tx_cost);
 	}
 	if(const auto& user = op->user) {
-		if constexpr(Preview) {
+		if(preview) {
 			if(get_contract_ex(*user, &engine->gas_used, engine->gas_limit)) {
 				throw std::logic_error("simulation requires a public-key user");
 			}
@@ -659,12 +658,11 @@ std::shared_ptr<const exec_result_t>
 Node::validate(	std::shared_ptr<const Transaction> tx,
 				std::shared_ptr<const execution_context_t> context) const
 {
-	return evaluate<false>(tx, context);
+	return evaluate(tx, context, false);
 }
 
-template<bool Preview>
 std::shared_ptr<const exec_result_t> Node::evaluate(
-		std::shared_ptr<const Transaction> tx, std::shared_ptr<const execution_context_t> context) const
+		std::shared_ptr<const Transaction> tx, std::shared_ptr<const execution_context_t> context, const bool preview) const
 {
 	if(!tx || !params || !context || !tx->is_valid(params)) {
 		throw mmx::static_failure("invalid tx");
@@ -676,7 +674,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 		throw mmx::static_failure("missing transaction sender");
 	}
 	uint64_t static_cost = tx->static_cost;
-	if constexpr(Preview) {
+	if(preview) {
 		// Public-key wallets reuse one solution per owner, including the fee payer.
 		std::set<addr_t> owners{*tx->sender};
 		for(const auto& in : tx->inputs) {
@@ -730,7 +728,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 		throw mmx::static_failure("static transaction fee > max_fee_amount: "
 				+ std::to_string(static_fee) + " > " + std::to_string(tx->max_fee_amount));
 	}
-	if constexpr(!Preview) {
+	if(!preview) {
 		if(tx->solutions.empty()) {
 			throw mmx::static_failure("missing sender signature");
 		}
@@ -765,7 +763,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 				error.code = error_code_e::INSUFFICIENT_FUNDS;
 				throw std::logic_error("insufficient funds for " + in.address.to_string());
 			}
-			if constexpr(!Preview) {
+			if(!preview) {
 				const auto solution = tx->get_solution(in.solution);
 				if(!solution) {
 					throw mmx::invalid_solution("missing solution");
@@ -826,7 +824,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 				}
 				op->method = exec->init_method;
 				op->args = exec->init_args;
-				execute<Preview>(tx, context, op, exec, tx->id, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, true);
+				execute(tx, context, op, exec, tx->id, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, true, preview);
 			}
 		}
 		error.operation = 0;
@@ -856,7 +854,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 			if(auto exec = std::dynamic_pointer_cast<const operation::Execute>(op))
 			{
 				const auto solution = tx->get_solution(op->solution);
-				execute<Preview>(tx, context, exec, contract, address, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, false);
+				execute(tx, context, exec, contract, address, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, false, preview);
 			}
 			error.operation++;
 		}
@@ -1031,7 +1029,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 		}
 	}
 
-	if(!Preview && !failed_ex) {
+	if(!preview && !failed_ex) {
 		storage_cache->commit();
 	}
 	return out;

@@ -364,11 +364,9 @@ private:
 
 	void prepare_context(std::shared_ptr<execution_context_t> context, std::shared_ptr<const Transaction> tx) const;
 
-	template<bool Preview>
 	std::shared_ptr<const exec_result_t> evaluate(
-			std::shared_ptr<const Transaction> tx, std::shared_ptr<const execution_context_t> context) const;
+			std::shared_ptr<const Transaction> tx, std::shared_ptr<const execution_context_t> context, const bool preview) const;
 
-	template<bool Preview>
 	void execute(	std::shared_ptr<const Transaction> tx,
 					std::shared_ptr<const execution_context_t> context,
 					std::shared_ptr<const operation::Execute> op,
@@ -377,7 +375,7 @@ private:
 					std::vector<txout_t>& exec_outputs,
 					std::map<std::pair<addr_t, addr_t>, uint128>& exec_spend_map,
 					std::shared_ptr<vm::StorageCache> storage_cache,
-					uint64_t& tx_cost, exec_error_t& error, const bool is_init) const;
+					uint64_t& tx_cost, exec_error_t& error, const bool is_init, const bool preview) const;
 
 	void execute(	std::shared_ptr<const Transaction> tx,
 					std::shared_ptr<const execution_context_t> context,
