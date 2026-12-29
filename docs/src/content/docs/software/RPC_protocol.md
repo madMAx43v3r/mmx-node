@@ -239,6 +239,26 @@ Query parameters:
 
 Returns array of recently farmed block headers.
 
+#### POST /wapi/transaction/simulate
+
+Preview a funded, unsigned public-key wallet transaction at the next block
+height. Use the same JSON as for validation, with the final transaction ID,
+sender, nonce, network, fee ratio, fee limit and expiry. Omit `solutions`,
+`content_hash` and `exec_result`. Preserve the full 64-bit nonce as a decimal
+string when using JavaScript. The node recomputes the static cost with one
+public-key signature per distinct sender, input owner or operation user.
+Contract-controlled inputs and users are unsupported.
+
+The response is an `exec_result_t`. Check `did_fail` before using `total_fee`
+(raw MMX units) and the execution `inputs` and `outputs`. These lists contain
+only the effects of execution. Account for the original transaction inputs
+and outputs separately. Group rows by currency contract and use the exact
+integer `amount`. Token rows may include `symbol`, `decimals` or `is_nft`.
+
+The preview assumes the named accounts will authorize the transaction. It
+discards all writes and never submits a transaction. Results can change with
+chain state. Use signed validation after approval and before broadcast.
+
 #### POST /wapi/transaction/validate
 
 Validates a given transaction as specified via request payload and returns execution result object (see [exec_result_t.vni](https://github.com/madMAx43v3r/mmx-node/blob/master/interface/exec_result_t.vni)):

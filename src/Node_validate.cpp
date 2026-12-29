@@ -366,6 +366,9 @@ std::shared_ptr<Node::execution_context_t> Node::validate(std::shared_ptr<const 
 
 exec_result_t Node::validate(std::shared_ptr<const Transaction> tx) const
 {
+	if(!tx || !params) {
+		throw std::logic_error("missing transaction or chain parameters");
+	}
 	if(tx->exec_result) {
 		throw std::logic_error("exec_result not null");
 	}
@@ -375,15 +378,49 @@ exec_result_t Node::validate(std::shared_ptr<const Transaction> tx) const
 		throw std::logic_error("transactions not live yet");
 	}
 	auto context = new_exec_context(height);
+	if(!context) {
+		throw std::logic_error("missing validation context");
+	}
 	context->do_profile = exec_profile;
 	context->do_trace = exec_trace;
 	prepare_context(context, tx);
 
-	const auto result = validate(tx, context);
-	if(!result) {
-		throw std::logic_error("!result");
+	if(auto result = validate(tx, context)) {
+		return *result;
 	}
-	return *result;
+	throw std::logic_error("missing validation result");
+}
+
+exec_result_t Node::simulate(std::shared_ptr<const Transaction> request) const
+{
+	if(!request || request->exec_result || !request->solutions.empty() || !request->sender) {
+		throw std::logic_error("expected unsigned transaction with sender");
+	}
+	if(!params) {
+		throw std::logic_error("missing chain parameters");
+	}
+	const auto height = get_height() + 1;
+	if(height < params->transaction_activation) {
+		throw std::logic_error("transactions not live yet");
+	}
+	// Rebuild the unsigned envelope. The transaction ID still binds the intent.
+	auto tx = vnx::clone(request);
+	if(!tx) {
+		throw std::logic_error("failed to clone simulation transaction");
+	}
+	tx->reset(params);
+	if(!tx->is_valid(params)) {
+		throw std::logic_error("invalid unsigned transaction");
+	}
+	auto context = new_exec_context(height);
+	if(!context) {
+		throw std::logic_error("missing simulation context");
+	}
+	prepare_context(context, tx);
+	if(auto result = evaluate(tx, context, true)) {
+		return *result;
+	}
+	throw std::logic_error("missing simulation result");
 }
 
 void Node::execute(	std::shared_ptr<const Transaction> tx,
@@ -394,8 +431,11 @@ void Node::execute(	std::shared_ptr<const Transaction> tx,
 					std::vector<txout_t>& exec_outputs,
 					std::map<std::pair<addr_t, addr_t>, uint128>& exec_spend_map,
 					std::shared_ptr<vm::StorageCache> storage_cache,
-					uint64_t& tx_cost, exec_error_t& error, const bool is_init) const
+					uint64_t& tx_cost, exec_error_t& error, const bool is_init, const bool preview) const
 {
+	if(!tx || !context || !op || !storage_cache || !params) {
+		throw std::logic_error("missing transaction execution data");
+	}
 	auto executable = std::dynamic_pointer_cast<const contract::Executable>(contract);
 	if(!executable) {
 		throw std::logic_error("not an executable: " + address.to_string());
@@ -407,11 +447,18 @@ void Node::execute(	std::shared_ptr<const Transaction> tx,
 		const auto avail_gas = fee_to_cost<mmx::static_failure>(tx->max_fee_amount, tx->fee_ratio);
 		engine->gas_limit = std::min(avail_gas - std::min(tx_cost, avail_gas), params->max_tx_cost);
 	}
-	if(op->user) {
-		const auto contract = get_contract_for_ex(*op->user, &engine->gas_used, engine->gas_limit);
-		contract->validate(tx->get_solution(op->solution), tx->id, tx->version);
+	if(const auto user = op->user) {
+		if(preview) {
+			if(get_contract_ex(*user, &engine->gas_used, engine->gas_limit)) {
+				throw std::logic_error("simulation requires a public-key user");
+			}
+		} else if(auto account = get_contract_for_ex(*user, &engine->gas_used, engine->gas_limit)) {
+			account->validate(tx->get_solution(op->solution), tx->id, tx->version);
+		} else {
+			throw mmx::invalid_solution("missing user contract");
+		}
 
-		engine->write(vm::MEM_EXTERN + vm::EXTERN_USER, vm::to_binary(*op->user));
+		engine->write(vm::MEM_EXTERN + vm::EXTERN_USER, vm::to_binary(*user));
 	} else {
 		engine->write(vm::MEM_EXTERN + vm::EXTERN_USER, vm::var_t());
 	}
@@ -608,13 +655,49 @@ std::shared_ptr<const exec_result_t>
 Node::validate(	std::shared_ptr<const Transaction> tx,
 				std::shared_ptr<const execution_context_t> context) const
 {
-	if(!tx->is_valid(params)) {
+	return evaluate(tx, context, false);
+}
+
+std::shared_ptr<const exec_result_t> Node::evaluate(
+		std::shared_ptr<const Transaction> tx, std::shared_ptr<const execution_context_t> context, const bool preview) const
+{
+	if(!tx || !params || !context || !tx->is_valid(params)) {
 		throw mmx::static_failure("invalid tx");
 	}
 	if(tx->version != get_transaction_version(params, context->height)) {
 		throw mmx::static_failure("invalid tx version");
 	}
-	if(tx->static_cost > params->max_tx_cost) {
+	if(!tx->sender) {
+		throw mmx::static_failure("missing transaction sender");
+	}
+	uint64_t static_cost = tx->static_cost;
+	if(preview) {
+		// Public-key wallets reuse one solution per owner, including the fee payer.
+		std::set<addr_t> owners{*tx->sender};
+		for(const auto& in : tx->inputs) {
+			if(in.flags) {
+				throw mmx::static_failure("simulation requires public-key inputs");
+			}
+			owners.insert(in.address);
+		}
+		for(const auto& op : tx->execute) {
+			if(auto exec = std::dynamic_pointer_cast<const operation::Execute>(op)) {
+				if(const auto user = exec->user) {
+					owners.insert(*user);
+				}
+			} else {
+				throw mmx::static_failure("unsupported simulation operation");
+			}
+		}
+		if(owners.size() > Transaction::MAX_SOLUTIONS) {
+			throw mmx::static_failure("too many signers");
+		}
+		if(params->min_txfee_sign > (UINT32_MAX - static_cost) / owners.size()) {
+			throw mmx::static_failure("static cost overflow");
+		}
+		static_cost += owners.size() * params->min_txfee_sign;
+	}
+	if(static_cost > params->max_tx_cost) {
 		throw mmx::static_failure("static_cost > max_tx_cost");
 	}
 	if(uint64_t(tx->max_fee_amount) >> 32) {
@@ -625,9 +708,9 @@ Node::validate(	std::shared_ptr<const Transaction> tx,
 	}
 	const uint64_t gas_limit = std::min(
 			fee_to_cost<mmx::static_failure>(tx->max_fee_amount, tx->fee_ratio), params->max_tx_cost);
-	const uint64_t static_fee = cost_to_fee<mmx::static_failure>(tx->static_cost, tx->fee_ratio);
+	const uint64_t static_fee = cost_to_fee<mmx::static_failure>(static_cost, tx->fee_ratio);
 
-	uint64_t tx_cost = tx->static_cost;
+	uint64_t tx_cost = static_cost;
 	std::vector<txin_t> exec_inputs;
 	std::vector<txout_t> exec_outputs;
 	balance_cache_t balance_cache(&balance_table);
@@ -642,13 +725,10 @@ Node::validate(	std::shared_ptr<const Transaction> tx,
 		throw mmx::static_failure("static transaction fee > max_fee_amount: "
 				+ std::to_string(static_fee) + " > " + std::to_string(tx->max_fee_amount));
 	}
-	if(!tx->sender) {
-		throw mmx::static_failure("missing transaction sender");
-	}
-	if(tx->solutions.empty()) {
-		throw mmx::static_failure("missing sender signature");
-	}
-	{
+	if(!preview) {
+		if(tx->solutions.empty()) {
+			throw mmx::static_failure("missing sender signature");
+		}
 		// validate tx sender
 		auto pubkey = contract::PubKey::create();
 		pubkey->address = *tx->sender;
@@ -677,23 +757,25 @@ Node::validate(	std::shared_ptr<const Transaction> tx,
 				error.code = error_code_e::INSUFFICIENT_FUNDS;
 				throw std::logic_error("insufficient funds for " + in.address.to_string());
 			}
-			const auto solution = tx->get_solution(in.solution);
-			if(!solution) {
-				throw mmx::invalid_solution("missing solution");
-			}
-			std::shared_ptr<const Contract> contract;
+			if(!preview) {
+				const auto solution = tx->get_solution(in.solution);
+				if(!solution) {
+					throw mmx::invalid_solution("missing solution");
+				}
+				std::shared_ptr<const Contract> contract;
 
-			if(in.flags & txin_t::IS_EXEC) {
-				contract = get_contract_ex(in.address, &tx_cost, gas_limit);
-			} else {
-				auto pubkey = contract::PubKey::create();
-				pubkey->address = in.address;
-				contract = pubkey;
+				if(in.flags & txin_t::IS_EXEC) {
+					contract = get_contract_ex(in.address, &tx_cost, gas_limit);
+					if(!contract) {
+						throw std::logic_error("no such contract: " + in.address.to_string());
+					}
+				} else {
+					auto pubkey = contract::PubKey::create();
+					pubkey->address = in.address;
+					contract = pubkey;
+				}
+				contract->validate(solution, tx->id, tx->version);
 			}
-			if(!contract) {
-				throw std::logic_error("no such contract: " + in.address.to_string());
-			}
-			contract->validate(solution, tx->id, tx->version);
 
 			*balance -= in.amount;
 			amounts[in.contract] += in.amount;
@@ -734,7 +816,7 @@ Node::validate(	std::shared_ptr<const Transaction> tx,
 				auto op = operation::Execute::create();
 				op->method = exec->init_method;
 				op->args = exec->init_args;
-				execute(tx, context, op, exec, tx->id, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, true);
+				execute(tx, context, op, exec, tx->id, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, true, preview);
 			}
 		}
 		error.operation = 0;
@@ -764,7 +846,7 @@ Node::validate(	std::shared_ptr<const Transaction> tx,
 			if(auto exec = std::dynamic_pointer_cast<const operation::Execute>(op))
 			{
 				const auto solution = tx->get_solution(op->solution);
-				execute(tx, context, exec, contract, address, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, false);
+				execute(tx, context, exec, contract, address, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, false, preview);
 			}
 			error.operation++;
 		}
@@ -939,7 +1021,7 @@ Node::validate(	std::shared_ptr<const Transaction> tx,
 		}
 	}
 
-	if(!failed_ex) {
+	if(!preview && !failed_ex) {
 		storage_cache->commit();
 	}
 	return out;

@@ -153,6 +153,8 @@
 #include <mmx/Node_read_storage_var_return.hxx>
 #include <mmx/Node_revert_sync.hxx>
 #include <mmx/Node_revert_sync_return.hxx>
+#include <mmx/Node_simulate.hxx>
+#include <mmx/Node_simulate_return.hxx>
 #include <mmx/Node_start_sync.hxx>
 #include <mmx/Node_start_sync_return.hxx>
 #include <mmx/Node_validate.hxx>
@@ -844,7 +846,7 @@ std::shared_ptr<vnx::TypeCode> NodeBase::static_create_type_code() {
 	type_code->code_hash = vnx::Hash64(0x68aed6efdea2cf00ull);
 	type_code->is_native = true;
 	type_code->native_size = sizeof(::mmx::NodeBase);
-	type_code->methods.resize(87);
+	type_code->methods.resize(88);
 	type_code->methods[0] = ::mmx::Node_add_block::static_get_type_code();
 	type_code->methods[1] = ::mmx::Node_add_transaction::static_get_type_code();
 	type_code->methods[2] = ::mmx::Node_call_contract::static_get_type_code();
@@ -917,21 +919,22 @@ std::shared_ptr<vnx::TypeCode> NodeBase::static_create_type_code() {
 	type_code->methods[69] = ::mmx::Node_read_storage_object::static_get_type_code();
 	type_code->methods[70] = ::mmx::Node_read_storage_var::static_get_type_code();
 	type_code->methods[71] = ::mmx::Node_revert_sync::static_get_type_code();
-	type_code->methods[72] = ::mmx::Node_start_sync::static_get_type_code();
-	type_code->methods[73] = ::mmx::Node_validate::static_get_type_code();
-	type_code->methods[74] = ::mmx::Node_verify_partial::static_get_type_code();
-	type_code->methods[75] = ::mmx::Node_verify_plot_nft_target::static_get_type_code();
-	type_code->methods[76] = ::vnx::ModuleInterface_vnx_get_config::static_get_type_code();
-	type_code->methods[77] = ::vnx::ModuleInterface_vnx_get_config_object::static_get_type_code();
-	type_code->methods[78] = ::vnx::ModuleInterface_vnx_get_module_info::static_get_type_code();
-	type_code->methods[79] = ::vnx::ModuleInterface_vnx_get_type_code::static_get_type_code();
-	type_code->methods[80] = ::vnx::ModuleInterface_vnx_restart::static_get_type_code();
-	type_code->methods[81] = ::vnx::ModuleInterface_vnx_self_test::static_get_type_code();
-	type_code->methods[82] = ::vnx::ModuleInterface_vnx_set_config::static_get_type_code();
-	type_code->methods[83] = ::vnx::ModuleInterface_vnx_set_config_object::static_get_type_code();
-	type_code->methods[84] = ::vnx::ModuleInterface_vnx_stop::static_get_type_code();
-	type_code->methods[85] = ::vnx::addons::HttpComponent_http_request::static_get_type_code();
-	type_code->methods[86] = ::vnx::addons::HttpComponent_http_request_chunk::static_get_type_code();
+	type_code->methods[72] = ::mmx::Node_simulate::static_get_type_code();
+	type_code->methods[73] = ::mmx::Node_start_sync::static_get_type_code();
+	type_code->methods[74] = ::mmx::Node_validate::static_get_type_code();
+	type_code->methods[75] = ::mmx::Node_verify_partial::static_get_type_code();
+	type_code->methods[76] = ::mmx::Node_verify_plot_nft_target::static_get_type_code();
+	type_code->methods[77] = ::vnx::ModuleInterface_vnx_get_config::static_get_type_code();
+	type_code->methods[78] = ::vnx::ModuleInterface_vnx_get_config_object::static_get_type_code();
+	type_code->methods[79] = ::vnx::ModuleInterface_vnx_get_module_info::static_get_type_code();
+	type_code->methods[80] = ::vnx::ModuleInterface_vnx_get_type_code::static_get_type_code();
+	type_code->methods[81] = ::vnx::ModuleInterface_vnx_restart::static_get_type_code();
+	type_code->methods[82] = ::vnx::ModuleInterface_vnx_self_test::static_get_type_code();
+	type_code->methods[83] = ::vnx::ModuleInterface_vnx_set_config::static_get_type_code();
+	type_code->methods[84] = ::vnx::ModuleInterface_vnx_set_config_object::static_get_type_code();
+	type_code->methods[85] = ::vnx::ModuleInterface_vnx_stop::static_get_type_code();
+	type_code->methods[86] = ::vnx::addons::HttpComponent_http_request::static_get_type_code();
+	type_code->methods[87] = ::vnx::addons::HttpComponent_http_request_chunk::static_get_type_code();
 	type_code->fields.resize(49);
 	{
 		auto& field = type_code->fields[0];
@@ -1732,6 +1735,12 @@ std::shared_ptr<vnx::Value> NodeBase::vnx_call_switch(std::shared_ptr<const vnx:
 			auto _args = std::static_pointer_cast<const ::mmx::Node_revert_sync>(_method);
 			auto _return_value = ::mmx::Node_revert_sync_return::create();
 			revert_sync(_args->height);
+			return _return_value;
+		}
+		case 0x8f93c8f1624905edull: {
+			auto _args = std::static_pointer_cast<const ::mmx::Node_simulate>(_method);
+			auto _return_value = ::mmx::Node_simulate_return::create();
+			_return_value->_ret_0 = simulate(_args->tx);
 			return _return_value;
 		}
 		case 0x6c5be8aeb25ef3c8ull: {

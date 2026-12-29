@@ -182,6 +182,8 @@
 #include <mmx/Node_read_storage_var_return.hxx>
 #include <mmx/Node_revert_sync.hxx>
 #include <mmx/Node_revert_sync_return.hxx>
+#include <mmx/Node_simulate.hxx>
+#include <mmx/Node_simulate_return.hxx>
 #include <mmx/Node_start_sync.hxx>
 #include <mmx/Node_start_sync_return.hxx>
 #include <mmx/Node_validate.hxx>
@@ -1962,6 +1964,24 @@ void accept_generic(V& visitor, std::shared_ptr<const ::mmx::Node_revert_sync> v
 
 template<typename V>
 void accept_generic(V& visitor, std::shared_ptr<const ::mmx::Node_revert_sync_return> value) {
+	if(value) {
+		value->accept_generic(visitor);
+	} else {
+		visitor.accept(nullptr);
+	}
+}
+
+template<typename V>
+void accept_generic(V& visitor, std::shared_ptr<const ::mmx::Node_simulate> value) {
+	if(value) {
+		value->accept_generic(visitor);
+	} else {
+		visitor.accept(nullptr);
+	}
+}
+
+template<typename V>
+void accept_generic(V& visitor, std::shared_ptr<const ::mmx::Node_simulate_return> value) {
 	if(value) {
 		value->accept_generic(visitor);
 	} else {
