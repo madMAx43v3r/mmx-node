@@ -447,7 +447,7 @@ void Node::execute(	std::shared_ptr<const Transaction> tx,
 		const auto avail_gas = fee_to_cost<mmx::static_failure>(tx->max_fee_amount, tx->fee_ratio);
 		engine->gas_limit = std::min(avail_gas - std::min(tx_cost, avail_gas), params->max_tx_cost);
 	}
-	if(const auto& user = op->user) {
+	if(const auto user = op->user) {
 		if(preview) {
 			if(get_contract_ex(*user, &engine->gas_used, engine->gas_limit)) {
 				throw std::logic_error("simulation requires a public-key user");
@@ -682,7 +682,7 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 		}
 		for(const auto& op : tx->execute) {
 			if(auto exec = std::dynamic_pointer_cast<const operation::Execute>(op)) {
-				if(const auto& user = exec->user) {
+				if(const auto user = exec->user) {
 					owners.insert(*user);
 				}
 			} else {
