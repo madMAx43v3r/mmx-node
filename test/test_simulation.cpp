@@ -12,18 +12,12 @@ class SimulationFixture : public Node {
 public:
 	SimulationFixture(const std::string& path) : Node("SimulationFixture") {
 		db = std::make_shared<DataBase>(2);
-		if(!db) {
-			throw std::logic_error("missing test database");
-		}
 		db->open_async(tx_index, path + "tx_index");
 		db->open_async(balance_table, path + "balances");
 		db->open_async(contract_map, path + "contracts");
 		db->open_async(contract_depends, path + "dependencies");
 		db->sync();
 		storage = std::make_shared<vm::StorageDB>(path, db);
-		if(!storage) {
-			throw std::logic_error("missing test storage");
-		}
 		storage->read_balance = [](const addr_t&, const addr_t&) { return std::make_unique<uint128>(0); };
 	}
 

@@ -1,8 +1,9 @@
 # C++ conventions
 
-Guard every pointer and optional dereference (`*` or `->`) with a local `if`.
-Never dereference a function call directly or rely on its current implementation
-or return type to guarantee safety. Prefer a scoped check.
+Guard nullable pointers and optionals with a local `if` before dereferencing.
+Never rely on a function's current implementation to rule out null.
+Skip checks immediately after `std::make_shared` and `std::make_unique`,
+which throw on failure.
 
 ```cpp
 if(auto result = evaluate(tx, context, true)) {

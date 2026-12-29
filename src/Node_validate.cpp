@@ -441,9 +441,6 @@ void Node::execute(	std::shared_ptr<const Transaction> tx,
 		throw std::logic_error("not an executable: " + address.to_string());
 	}
 	auto engine = std::make_shared<vm::Engine>(address, storage_cache, false, tx->version);
-	if(!engine) {
-		throw std::logic_error("missing execution engine");
-	}
 	engine->do_profile = context->do_profile;
 	engine->do_trace = context->do_trace;
 	{
