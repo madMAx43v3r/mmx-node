@@ -12,16 +12,25 @@ class SimulationFixture : public Node {
 public:
 	SimulationFixture(const std::string& path) : Node("SimulationFixture") {
 		db = std::make_shared<DataBase>(2);
+		if(!db) {
+			throw std::logic_error("missing test database");
+		}
 		db->open_async(tx_index, path + "tx_index");
 		db->open_async(balance_table, path + "balances");
 		db->open_async(contract_map, path + "contracts");
 		db->open_async(contract_depends, path + "dependencies");
 		db->sync();
 		storage = std::make_shared<vm::StorageDB>(path, db);
+		if(!storage) {
+			throw std::logic_error("missing test storage");
+		}
 		storage->read_balance = [](const addr_t&, const addr_t&) { return std::make_unique<uint128>(0); };
 	}
 
 	uint32_t get_height() const override {
+		if(!params) {
+			throw std::logic_error("missing chain parameters");
+		}
 		return std::max(params->hardfork2_height, params->transaction_activation);
 	}
 
@@ -31,20 +40,30 @@ public:
 		const auto owner = pubkey.get_addr();
 		const addr_t token(hash_t("test token"));
 		auto contract = contract::Executable::create();
+		auto tx = Transaction::create();
+		auto op = operation::Deposit::create();
+		if(!params || !contract || !tx || !op) {
+			throw std::logic_error("missing simulation fixture data");
+		}
 		contract->binary = hash_t("test binary");
 		contract_map.insert(contract->binary, vm::compile(
 			"function buy() public payable { mint(this.user, this.deposit.amount * 2); }"));
 		contract_map.insert(token, contract);
 		balance_table.insert({owner, addr_t()}, 10000000);
 
-		auto tx = Transaction::create();
+		const auto rejects = [](auto call) {
+			try { call(); } catch(const std::exception&) { return; }
+			throw std::logic_error("unexpected acceptance");
+		};
+		rejects([&]() { simulate(nullptr); });
+		rejects([&]() { validate(std::shared_ptr<const Transaction>{}); });
 		tx->version = 1;
 		tx->network = params->network;
+		rejects([&]() { simulate(tx); });
 		tx->sender = owner;
 		tx->max_fee_amount = 1000000;
 		tx->add_input(addr_t(), owner, 100000);
-		tx->inputs.front().solution = 0;
-		auto op = operation::Deposit::create();
+		tx->inputs.at(0).solution = 0;
 		op->user = owner;
 		op->address = token;
 		op->method = "buy";
@@ -60,12 +79,14 @@ public:
 			|| preview.total_fee <= tx->static_cost + params->min_txfee_sign) {
 			throw std::logic_error("unexpected simulation: " + vnx::to_string(preview));
 		}
-		const auto rejects = [](auto call) {
-			try { call(); } catch(const std::exception&) { return; }
-			throw std::logic_error("unexpected acceptance");
-		};
+		tx->update(preview, params);
+		rejects([&]() { simulate(tx); });
+		tx->reset(params);
 		rejects([&]() { validate(tx); });
 		const auto solution = solution::PubKey::create();
+		if(!solution) {
+			throw std::logic_error("missing test solution");
+		}
 		solution->pubkey = pubkey;
 		solution->signature = signature_t::sign(key, tx->id);
 		tx->solutions.push_back(solution);

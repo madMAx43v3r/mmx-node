@@ -1094,6 +1094,9 @@ T get_param(const std::map<std::string, std::string>& map, const std::string& na
 void WebAPI::http_request_async(std::shared_ptr<const vnx::addons::HttpRequest> request, const std::string& sub_path,
 								const vnx::request_id_t& request_id) const
 {
+	if(!request) {
+		throw std::logic_error("missing HTTP request");
+	}
 	auto session = request->session;
 	if(!session) {
 		throw std::logic_error("not logged in");
@@ -2649,6 +2652,9 @@ void WebAPI::http_request_async(std::shared_ptr<const vnx::addons::HttpRequest> 
 	}
 	else if(sub_path == "/transaction/simulate") {
 		if(request->method == "POST" && have_args) {
+			if(!node) {
+				throw std::logic_error("missing simulation node");
+			}
 			node->simulate(parse_tx(args),
 				[this, request_id](const exec_result_t& result) {
 					std::unordered_set<addr_t> currencies;
