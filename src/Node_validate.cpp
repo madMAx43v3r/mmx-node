@@ -730,12 +730,9 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 			throw mmx::static_failure("missing sender signature");
 		}
 		// validate tx sender
-		if(auto pubkey = contract::PubKey::create()) {
-			pubkey->address = *tx->sender;
-			pubkey->validate(tx->solutions[0], tx->id, tx->version);
-		} else {
-			throw mmx::static_failure("missing sender contract");
-		}
+		auto pubkey = contract::PubKey::create();
+		pubkey->address = *tx->sender;
+		pubkey->validate(tx->solutions[0], tx->id, tx->version);
 	}
 
 	const auto balance = balance_cache.find(*tx->sender, addr_t());
@@ -769,12 +766,13 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 
 				if(in.flags & txin_t::IS_EXEC) {
 					contract = get_contract_ex(in.address, &tx_cost, gas_limit);
-				} else if(auto pubkey = contract::PubKey::create()) {
+					if(!contract) {
+						throw std::logic_error("no such contract: " + in.address.to_string());
+					}
+				} else {
+					auto pubkey = contract::PubKey::create();
 					pubkey->address = in.address;
 					contract = pubkey;
-				}
-				if(!contract) {
-					throw std::logic_error("no such contract: " + in.address.to_string());
 				}
 				contract->validate(solution, tx->id, tx->version);
 			}
@@ -816,9 +814,6 @@ std::shared_ptr<const exec_result_t> Node::evaluate(
 					}
 				}
 				auto op = operation::Execute::create();
-				if(!op) {
-					throw mmx::static_failure("missing deployment operation");
-				}
 				op->method = exec->init_method;
 				op->args = exec->init_args;
 				execute(tx, context, op, exec, tx->id, exec_outputs, exec_spend_map, storage_cache, tx_cost, error, true, preview);

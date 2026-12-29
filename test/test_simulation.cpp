@@ -29,6 +29,9 @@ public:
 	}
 
 	void check() {
+		if(!params) {
+			throw std::logic_error("missing chain parameters");
+		}
 		const skey_t key(hash_t("simulation test"));
 		const pubkey_t pubkey(key);
 		const auto owner = pubkey.get_addr();
@@ -36,9 +39,6 @@ public:
 		auto contract = contract::Executable::create();
 		auto tx = Transaction::create();
 		auto op = operation::Deposit::create();
-		if(!params || !contract || !tx || !op) {
-			throw std::logic_error("missing simulation fixture data");
-		}
 		contract->binary = hash_t("test binary");
 		contract_map.insert(contract->binary, vm::compile(
 			"function buy() public payable { mint(this.user, this.deposit.amount * 2); }"));
@@ -78,9 +78,6 @@ public:
 		tx->reset(params);
 		rejects([&]() { validate(tx); });
 		const auto solution = solution::PubKey::create();
-		if(!solution) {
-			throw std::logic_error("missing test solution");
-		}
 		solution->pubkey = pubkey;
 		solution->signature = signature_t::sign(key, tx->id);
 		tx->solutions.push_back(solution);
