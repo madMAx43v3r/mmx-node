@@ -152,6 +152,8 @@
 #include <mmx/Node_read_storage_var_return.hxx>
 #include <mmx/Node_revert_sync.hxx>
 #include <mmx/Node_revert_sync_return.hxx>
+#include <mmx/Node_simulate.hxx>
+#include <mmx/Node_simulate_return.hxx>
 #include <mmx/Node_start_sync.hxx>
 #include <mmx/Node_start_sync_return.hxx>
 #include <mmx/Node_validate.hxx>
@@ -1279,6 +1281,19 @@ void NodeClient::revert_sync_async(const uint32_t& height) {
 	auto _method = ::mmx::Node_revert_sync::create();
 	_method->height = height;
 	vnx_request(_method, true);
+}
+
+::mmx::exec_result_t NodeClient::simulate(std::shared_ptr<const ::mmx::Transaction> tx) {
+	auto _method = ::mmx::Node_simulate::create();
+	_method->tx = tx;
+	auto _return_value = vnx_request(_method, false);
+	if(auto _result = std::dynamic_pointer_cast<const ::mmx::Node_simulate_return>(_return_value)) {
+		return _result->_ret_0;
+	} else if(_return_value && !_return_value->is_void()) {
+		return _return_value->get_field_by_index(0).to<::mmx::exec_result_t>();
+	} else {
+		throw std::logic_error("NodeClient: invalid return value");
+	}
 }
 
 std::shared_ptr<const ::vnx::addons::HttpResponse> NodeClient::http_request(std::shared_ptr<const ::vnx::addons::HttpRequest> request, const std::string& sub_path) {

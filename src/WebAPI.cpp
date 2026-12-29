@@ -2647,6 +2647,31 @@ void WebAPI::http_request_async(std::shared_ptr<const vnx::addons::HttpRequest> 
 			respond_status(request_id, 400, "GET/POST contract/call?id|method {args: [...]}");
 		}
 	}
+	else if(sub_path == "/transaction/simulate") {
+		if(request->method == "POST" && have_args) {
+			node->simulate(parse_tx(args),
+				[this, request_id](const exec_result_t& result) {
+					std::unordered_set<addr_t> currencies;
+					for(const auto& in : result.inputs) {
+						currencies.insert(in.contract);
+					}
+					for(const auto& out : result.outputs) {
+						currencies.insert(out.contract);
+					}
+					if(currencies.size() > 1000) {
+						respond_status(request_id, 400, "too many currencies");
+						return;
+					}
+					get_context(currencies, request_id,
+						[this, request_id, result](std::shared_ptr<const RenderContext> context) {
+							respond(request_id, render(result, context));
+						});
+				},
+				std::bind(&WebAPI::respond_ex, this, request_id, std::placeholders::_1));
+		} else {
+			respond_status(request_id, 400, "POST transaction/simulate {...}");
+		}
+	}
 	else if(sub_path == "/transaction/validate") {
 		if(have_args) {
 			const auto tx = parse_tx(args);
@@ -2706,7 +2731,7 @@ void WebAPI::http_request_async(std::shared_ptr<const vnx::addons::HttpRequest> 
 			"farm/info", "farm/blocks", "farm/blocks/summary", "farm/proofs",
 			"offers", "offer", "trade_history",
 			"contract/storage", "contract/storage/field", "contract/storage/entry",
-			"transaction/validate", "transaction/broadcast", "passphrase/validate"
+			"transaction/simulate", "transaction/validate", "transaction/broadcast", "passphrase/validate"
 		};
 		respond_status(request_id, 404, vnx::to_string(options));
 	}

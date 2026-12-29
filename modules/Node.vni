@@ -293,6 +293,10 @@ module Node implements vnx.addons.HttpComponent {
 	void revert_sync(uint height);
 	
 	
+	// Read-only estimate for an unsigned, funded transaction.
+	@Permission(permission_e.PUBLIC)
+	exec_result_t simulate(Transaction* tx) const;
+
 	void handle(Block value);
 	void handle(Transaction value);
 	void handle(ProofOfTime value);

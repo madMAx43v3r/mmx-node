@@ -43,6 +43,7 @@
 namespace mmx {
 
 class Node : public NodeBase {
+	friend class SimulationFixture;
 public:
 	Node(const std::string& _vnx_value);
 
@@ -110,6 +111,8 @@ protected:
 	std::vector<addr_t> get_contracts_owned_by(const std::vector<addr_t>& addresses, const vnx::optional<hash_t>& type_hash = nullptr) const override;
 
 	exec_result_t validate(std::shared_ptr<const Transaction> tx) const override;
+
+	exec_result_t simulate(std::shared_ptr<const Transaction> tx) const override;
 
 	void add_block(std::shared_ptr<const Block> block) override;
 
@@ -361,6 +364,11 @@ private:
 
 	void prepare_context(std::shared_ptr<execution_context_t> context, std::shared_ptr<const Transaction> tx) const;
 
+	template<bool Preview>
+	std::shared_ptr<const exec_result_t> evaluate(
+			std::shared_ptr<const Transaction> tx, std::shared_ptr<const execution_context_t> context) const;
+
+	template<bool Preview>
 	void execute(	std::shared_ptr<const Transaction> tx,
 					std::shared_ptr<const execution_context_t> context,
 					std::shared_ptr<const operation::Execute> op,
